@@ -320,6 +320,13 @@ const NODES = {
   door3:{speaker:"スマホ",phone:true,effect:"phone",dread:true,text:"先輩『守衛さんが、部室に二人いるって』\n先輩『ねえ、今うしろにいるの、誰？』",next:"door4"},
   door4:{scene:"dark",effect:"blackout",dread:true,text:"その瞬間、蛍光灯が消えた。\n真っ暗な中で、試作機の赤い光だけが点いている。\nカチッ。カチッ。関節の音が、近づいてくる。",next:"door5"},
   door5:{dread:true,text:"ドアノブに手をかける。開かない。\n外から、鍵がかかっている。\nチェック表の通り、施錠は完了している。",next:"final"},
+  esc1:{scene:"dark",effect:"heartbeat",dread:true,text:"待って。\n窓の手の跡、アームの赤い光、七本目のドライバー、九人目の私、ロッカーの声。\n全部、見た。全部に、気づいた。\nチェック表はすべて埋まっている。私の退出時刻だけが、空欄だ。\n――まだ、私は「退出した人」に数えられていない。",choices:[
+    {label:"自分の退出時刻を、今書く",next:"esc2",set:{escaped:1}},
+    {label:"書かずに、ドアを叩き続ける",next:"final"}
+  ]},
+  esc2:{scene:"dark",effect:"knock",dread:true,text:"震える手で、自分の欄に書く。「22:03」。\n書いた瞬間、背後のノックが止んだ。\nカチッ。アームの関節の音も、止んだ。\n外側で、鍵の回る音がした。",next:"esc3"},
+  esc3:{scene:"room",effect:"phone",text:"ドアが開く。廊下の非常灯が、やけに明るい。\n部室を出て、振り返る。真っ暗な部屋の奥、ロッカーの扉が少しだけ開いている。\nチェック表は、置いてきた。明日の欄は、もう見ない。",next:"esc4"},
+  esc4:{speaker:"スマホ",phone:true,effect:"phone",dread:true,text:"先輩『帰れた？』\n返信を打つ指が、まだ震えている。\nそのとき、閉めたはずの部室のドアの向こう側から。\nコンコン。",next:"__ending"},
   final:{scene:"final",effect:"knock3",dread:true,text:"背後で、ノックの音。コンコン。\nチェック表は、すべて埋まった。\n私の退出時刻だけが、まだ書かれていない。",next:"__ending"}
 };
 
@@ -442,6 +449,7 @@ function showChoices(node){
 }
 function go(id){
   if(id==="__ending")return showEnding();
+  if(id==="final"&&(state.flags.anomaly||0)>=5&&!state.flags.escSeen){state.flags.escSeen=1;id="esc1";}
   state.node=id;
   const node=NODES[id];
   if(node.check&&!state.checks.includes(node.check))state.checks.push(node.check);
@@ -463,19 +471,23 @@ function render(node,withEffect){
   if(node.effect==="blackout")stage.classList.add("blackout");
   typeText(node.text,node.dread);
 }
-function endingLabel(found){return found>=4?"退出できなかった":found>=2?"気づいていたのに":"気づかなかった";}
+function endingLabel(found){if(state.flags.escaped)return "退出できた";return found>=4?"退出できなかった":found>=2?"気づいていたのに":"気づかなかった";}
 function showEnding(){
   state.finished=true;
   if(!state.checks.includes("lock"))state.checks.push("lock");
   save();renderChecklist();
   const found=Math.min(state.flags.anomaly||0,5);
+  const escaped=!!state.flags.escaped;
   speakerEl.textContent="";textEl.className="dread";
-  textEl.textContent="――おわり。\n明日の最終退出者は、もう決まっている。";
+  textEl.textContent=escaped?"――おわり。\nドアの向こうの音は、もう聞こえない。":"――おわり。\n明日の最終退出者は、もう決まっている。";
   $("nextHint").style.visibility="hidden";$("choices").style.display="none";
   $("resultText").textContent=
-    `【部室の最終退出者】\n結末：${endingLabel(found)}\n気づいた異変：${found} / 5\n\nチェック表は、すべて埋まっている。\nあなたの退出時刻だけが、まだ書かれていない。`;
+    `【部室の最終退出者】\n結末：${endingLabel(found)}\n気づいた異変：${found} / 5\n\n`+
+    (escaped?"あなたの退出時刻は、書かれている。\n明日の最終退出者は、もう決まっている。":
+     found>=5?"書くべきものが、あったはずだ。":
+     "チェック表は、すべて埋まっている。\nあなたの退出時刻だけが、まだ書かれていない。\n異変に全部気づけば、まだ何かできるかもしれない。");
   $("ending").style.display="block";
-  stage.dataset.scene="final";stage.classList.add("blackout");
+  stage.dataset.scene="final";if(!escaped)stage.classList.add("blackout");
   playEffect("heartbeat");
 }
 $("textbox").addEventListener("click",()=>{
